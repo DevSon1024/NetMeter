@@ -1,59 +1,60 @@
-# NetMeter
+<p align="center">
+  <img src="Screenshots/NetMeter-Logo.png" alt="NetMeter Logo" width="120" />
+</p>
 
-NetMeter is a modern Android network traffic monitor and utility application built with Kotlin, Jetpack Compose, and Material 3.
+<h1 align="center">NetMeter</h1>
+
+<p align="center">
+  <strong>A high-performance, privacy-focused native Android network traffic monitor, speed tester, and app/APK inspection utility.</strong>
+</p>
+
+---
+
+## Overview
+
+**NetMeter** (`com.devson.netmeter`) is built with **Kotlin**, **Jetpack Compose**, and **Material 3** to provide real-time visibility into your device's network usage, per-app bandwidth consumption, historical trends, connection speed, and installed app / APK internals, all processed **100% locally on-device** with zero analytics SDKs or background trackers.
+
+---
+
+## Key Features
+
+- **Real-Time Dashboard:** Live overview of today's Wi-Fi and Mobile Data consumption, download/upload split, active connection status, and 4-hour activity timeline.
+- **Per-App Network Usage:** Track per-app download, upload, and total traffic with period filters (Today, 7 Days, 30 Days, Custom), network type filters, and multi-user / shared UID resolution.
+- **Network History & Trends:** Interactive daily bar and line charts with date-range filtering and local CSV export/share for usage history and speed test logs.
+- **Internet Speed Test:** User-initiated HTTP latency, RFC 3550 jitter, download, and upload throughput tests with local history tracking.
+- **App Inspector:** Browse installed user and system apps, inspect target/min SDK, permissions, storage stats, and copy package names or launch apps directly.
+- **Offline APK Analyzer:** Inspect `.apk` files via Android's Storage Access Framework without installing, view metadata, permissions, components, binary `AndroidManifest.xml`, signing certificates, DEX/archive structure, and static security indicators, plus JSON report export.
+- **Custom Material 3 Themes:** Six curated color palettes (*Cinematic*, *NetMeter Blue*, *Emerald*, *Sunset*, *Rose*, *Midnight*), Light/Dark/System modes, AMOLED pure-black dark mode, and Android 12+ Dynamic Color.
+
+---
+
+## Screenshots
+
+| Dashboard | App Usage | Network History |
+| :---: | :---: | :---: |
+| <img src="Screenshots/1-Dashaboard.jpg" alt="Dashboard" width="240" /> | <img src="Screenshots/2-AppUsage%20Scree.jpg" alt="App Usage" width="240" /> | <img src="Screenshots/3-HistoryScreen.jpg" alt="History" width="240" /> |
+
+| Speed Test | App Inspector |
+| :---: | :---: |
+| <img src="Screenshots/4-InternetSpeedTestScreen.jpg" alt="Speed Test" width="240" /> | <img src="Screenshots/5-AppInspector.jpg" alt="App Inspector" width="240" /> |
 
 ---
 
 ## Technical Stack & Architecture
 
-- **Language**: Kotlin 2.2.10
-- **UI Toolkit**: Jetpack Compose with Material 3 (Compose BOM 2026.02.01)
-- **Minimum SDK**: 26 (Android 8.0 Oreo)
-- **Compile / Target SDK**: 37 (Android 15+)
-- **Build System**: Android Gradle Plugin 9.4.1 + Gradle 9.6.0
-- **Version Catalog**: `gradle/libs.versions.toml`
-- **Architecture**: Single `:app` module with feature-based architecture and lifecycle-aware `ViewModel`s
-
----
-
-## Project Structure
-
-```
-app/src/main/java/com/devson/netmeter/
-├── MainActivity.kt                # Hosts NetMeterApp and manages theme mode lifecycle
-├── NetMeterApp.kt                 # Top-level scaffold, top app bar, and bottom navigation
-├── core/
-│   ├── navigation/
-│   │   ├── AppNavigation.kt       # NavHost configuration
-│   │   └── Screen.kt              # Navigation destination definitions (routes, icons, titles)
-│   └── theme/
-│       ├── Color.kt               # NetMeter Material 3 color system
-│       ├── Theme.kt               # NetMeterTheme with Light, Dark, and System default modes
-│       ├── ThemeMode.kt           # ThemeMode enum (SYSTEM, LIGHT, DARK)
-│       └── Type.kt                # Typography styles
-└── features/
-    ├── dashboard/                 # Real-time speed & daily usage overview
-    │   ├── DashboardScreen.kt
-    │   └── DashboardViewModel.kt
-    ├── appusage/                  # App breakdown & period filtering
-    │   ├── AppUsageScreen.kt
-    │   └── AppUsageViewModel.kt
-    ├── history/                   # Historical network traffic records & logs
-    │   ├── HistoryScreen.kt
-    │   └── HistoryViewModel.kt
-    ├── speedtest/                 # Connection speed & latency testing
-    │   ├── SpeedTestScreen.kt
-    │   └── SpeedTestViewModel.kt
-    └── settings/                  # Theme selection & app diagnostics
-        ├── SettingsScreen.kt
-        └── SettingsViewModel.kt
-```
+- **Language:** Kotlin 2.2.10
+- **UI Toolkit:** Jetpack Compose with Material 3 (Compose BOM `2026.02.01`)
+- **Minimum SDK:** 26 (Android 8.0 Oreo)
+- **Compile / Target SDK:** 37
+- **Build System:** Android Gradle Plugin 9.4.1 + Gradle 9.6.0
+- **Version Catalog:** `gradle/libs.versions.toml`
+- **Architecture:** Single `:app` module with feature-based MVVM + Repository pattern and lifecycle-aware `ViewModel`s
 
 ---
 
 ## Build Variants & Dual Installation
 
-The project is structured to allow side-by-side installation of Debug and Release builds on the same device without conflicts:
+Debug and Release builds use distinct application IDs so both can be installed side by side on the same device without conflicts:
 
 | Build Type | Package Name (`applicationId`) | App Label | Version Name |
 | :--- | :--- | :--- | :--- |
@@ -64,7 +65,7 @@ The project is structured to allow side-by-side installation of Debug and Releas
 
 ## Keystore & Signing Configuration
 
-Release APKs and Bundles are signed via [`keystore.properties`](keystore.properties) (kept out of version control):
+Release APKs are signed via `keystore.properties` (excluded from version control):
 
 ```properties
 storeFile=../netmeter-keystore.jks
@@ -73,7 +74,7 @@ keyAlias=netmeter-key0
 keyPassword=your_password
 ```
 
-Credentials are dynamically consumed in `app/build.gradle.kts` without exposing secret literals in code.
+Credentials are dynamically loaded in `app/build.gradle.kts` without hardcoding secrets in source files.
 
 ---
 
@@ -83,29 +84,28 @@ Credentials are dynamically consumed in `app/build.gradle.kts` without exposing 
 - JDK 17+ (or JDK 23)
 - Android SDK with Platforms 26 through 37
 
-### 1. Build Debug APK
+### 1. Build Debug APKs
 ```bash
 ./gradlew assembleDebug
 ```
-Output: `app/build/outputs/apk/debug/app-debug.apk`
+Outputs per-ABI and universal APKs in `app/build/outputs/apk/debug/`.
 
-### 2. Build Release APK
+### 2. Build Release APKs (R8 Minified + Resource Shrunk)
 ```bash
 ./gradlew assembleRelease
 ```
-Output: `app/build/outputs/apk/release/app-release.apk`
+Outputs signed, R8-minified per-ABI (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`) and `universal` APKs in `app/build/outputs/apk/release/`.
 
 ### 3. Run Unit Tests
 ```bash
 ./gradlew testDebugUnitTest
 ```
-Runs unit tests verifying ViewModels, Theme states, and Navigation routes.
 
 ### 4. Install onto Device or Emulator
 ```bash
 # Debug version (NetMeter Beta)
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/debug/NetMeter-debug-universal-v1.0.0-beta.apk
 
 # Release version (NetMeter)
-adb install -r app/build/outputs/apk/release/app-release.apk
+adb install -r app/build/outputs/apk/release/NetMeter-release-arm64-v8a-v1.0.0.apk
 ```

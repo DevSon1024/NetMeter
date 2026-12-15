@@ -47,8 +47,12 @@ android {
         }
         release {
             signingConfig = signingConfigs.getByName("release")
-            isMinifyEnabled = false
-            isShrinkResources = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
         }
     }
     compileOptions {
@@ -61,6 +65,15 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
     }
+
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+            isUniversalApk = true
+        }
+    }
 }
 
 base {
@@ -72,7 +85,11 @@ androidComponents {
         val versionName = android.defaultConfig.versionName ?: "1.0.0"
         variant.outputs.forEach { output ->
             if (output is com.android.build.api.variant.impl.VariantOutputImpl) {
-                output.outputFileName.set("NetMeter-${variant.name}-v$versionName.apk")
+                val abiFilter = output.filters.find {
+                    it.filterType == com.android.build.api.variant.FilterConfiguration.FilterType.ABI
+                }?.identifier
+                val abiSuffix = abiFilter ?: "universal"
+                output.outputFileName.set("NetMeter-${variant.name}-$abiSuffix-v$versionName.apk")
             }
         }
     }
