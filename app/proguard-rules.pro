@@ -21,3 +21,9 @@
 -keepclassmembers class * extends androidx.datastore.preferences.protobuf.GeneratedMessageLite {
     <fields>;
 }
+
+# Keep JNI native bridge methods
+-keepclasseswithmembernames class * {
+    native <methods>;
+}
+-keep class com.devson.netmeter.core.data.nativeindex.AppIndexerNative { *; }

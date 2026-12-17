@@ -62,6 +62,30 @@ class ApkAnalyzerRepositoryImpl(
             }
         }
 
+    /**
+     * Analyzes an already-accessible local APK file (such as an installed app's sourceDir)
+     * directly without copying it into cacheDir.
+     */
+    suspend fun analyzeApkFile(apkFile: File): Result<ApkAnalysisResult> =
+        withContext(ioDispatcher) {
+            try {
+                if (!apkFile.exists() || !apkFile.canRead()) {
+                    return@withContext Result.failure(
+                        IllegalStateException("APK file is not readable: ${apkFile.absolutePath}")
+                    )
+                }
+                val result = analyzeResolvedFile(
+                    apkFile = apkFile,
+                    fileName = apkFile.name,
+                    fileSizeBytes = apkFile.length(),
+                    onProgress = { _, _ -> }
+                )
+                Result.success(result)
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+
     override fun analyzeApkFlow(uri: Uri, fileName: String, fileSizeBytes: Long): Flow<ApkAnalysisProgress> = flow {
         try {
             emit(ApkAnalysisProgress.Progress("Preparing secure analysis workspace...", 0.05f))
@@ -90,50 +114,70 @@ class ApkAnalyzerRepositoryImpl(
             copyUriToFile(uri, tempFile)
 
             val actualSize = if (tempFile.length() > 0) tempFile.length() else fileSizeBytes
-
-            onProgress("Inspecting APK archive structure...", 0.35f)
-            val archiveResult = archiveInspector.inspect(tempFile)
-
-            onProgress("Parsing binary AndroidManifest...", 0.50f)
-            val manifestData = if (archiveResult.manifestBytes != null) {
-                axmlParser.parse(archiveResult.manifestBytes)
-            } else {
-                com.devson.netmeter.features.apkanalyzer.domain.model.ApkManifestData(
-                    formattedXml = "<!-- AndroidManifest.xml not found or empty in archive -->"
-                )
-            }
-
-            onProgress("Extracting package metadata & components...", 0.65f)
-            val pm = appContext.packageManager
-            val flags = PackageManager.GET_ACTIVITIES or
-                    PackageManager.GET_SERVICES or
-                    PackageManager.GET_RECEIVERS or
-                    PackageManager.GET_PROVIDERS or
-                    PackageManager.GET_PERMISSIONS or
-                    PackageManager.GET_CONFIGURATIONS or
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                        PackageManager.GET_SIGNING_CERTIFICATES
-                    } else {
-                        @Suppress("DEPRECATION")
-                        PackageManager.GET_SIGNATURES
-                    }
-
-            val packageInfo: PackageInfo? = try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    pm.getPackageArchiveInfo(tempFile.absolutePath, PackageManager.PackageInfoFlags.of(flags.toLong()))
-                } else {
-                    @Suppress("DEPRECATION")
-                    pm.getPackageArchiveInfo(tempFile.absolutePath, flags)
+            analyzeResolvedFile(tempFile, fileName, actualSize, onProgress)
+        } finally {
+            // Guarantee isolated temporary cache cleanup
+            try {
+                if (tempFile.exists()) {
+                    tempFile.delete()
                 }
             } catch (_: Exception) {
-                null
+                // Ignore cleanup error
             }
+        }
+    }
 
-            // Bind source dirs to allow loading icons and labels
-            packageInfo?.applicationInfo?.let { appInfo ->
-                appInfo.sourceDir = tempFile.absolutePath
-                appInfo.publicSourceDir = tempFile.absolutePath
+    private suspend fun analyzeResolvedFile(
+        apkFile: File,
+        fileName: String,
+        fileSizeBytes: Long,
+        onProgress: (String, Float) -> Unit
+    ): ApkAnalysisResult = withContext(ioDispatcher) {
+        val actualSize = if (apkFile.length() > 0) apkFile.length() else fileSizeBytes
+
+        onProgress("Inspecting APK archive structure...", 0.35f)
+        val archiveResult = archiveInspector.inspect(apkFile)
+
+        onProgress("Parsing binary AndroidManifest...", 0.50f)
+        val manifestData = if (archiveResult.manifestBytes != null) {
+            axmlParser.parse(archiveResult.manifestBytes)
+        } else {
+            com.devson.netmeter.features.apkanalyzer.domain.model.ApkManifestData(
+                formattedXml = "<!-- AndroidManifest.xml not found or empty in archive -->"
+            )
+        }
+
+        onProgress("Extracting package metadata & components...", 0.65f)
+        val pm = appContext.packageManager
+        val flags = PackageManager.GET_ACTIVITIES or
+                PackageManager.GET_SERVICES or
+                PackageManager.GET_RECEIVERS or
+                PackageManager.GET_PROVIDERS or
+                PackageManager.GET_PERMISSIONS or
+                PackageManager.GET_CONFIGURATIONS or
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    PackageManager.GET_SIGNING_CERTIFICATES
+                } else {
+                    @Suppress("DEPRECATION")
+                    PackageManager.GET_SIGNATURES
+                }
+
+        val packageInfo: PackageInfo? = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getPackageArchiveInfo(apkFile.absolutePath, PackageManager.PackageInfoFlags.of(flags.toLong()))
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getPackageArchiveInfo(apkFile.absolutePath, flags)
             }
+        } catch (_: Exception) {
+            null
+        }
+
+        // Bind source dirs to allow loading icons and labels
+        packageInfo?.applicationInfo?.let { appInfo ->
+            appInfo.sourceDir = apkFile.absolutePath
+            appInfo.publicSourceDir = apkFile.absolutePath
+        }
 
             val appInfo = packageInfo?.applicationInfo
 
@@ -258,7 +302,7 @@ class ApkAnalyzerRepositoryImpl(
             // Signatures
             onProgress("Verifying APK signing schemes...", 0.85f)
             val fallbackCerts = extractFallbackCertificates(packageInfo)
-            val signatureInfo = signingBlockParser.parse(tempFile, fallbackCerts)
+            val signatureInfo = signingBlockParser.parse(apkFile, fallbackCerts)
 
             // Split APK detection
             val isSplit = archiveResult.isSplitApk ||
@@ -326,16 +370,6 @@ class ApkAnalyzerRepositoryImpl(
                 security = securityReport,
                 limitations = limitations
             )
-        } finally {
-            // Guarantee isolated temporary cache cleanup
-            try {
-                if (tempFile.exists()) {
-                    tempFile.delete()
-                }
-            } catch (_: Exception) {
-                // Ignore cleanup error
-            }
-        }
     }
 
     private fun copyUriToFile(uri: Uri, destination: File) {

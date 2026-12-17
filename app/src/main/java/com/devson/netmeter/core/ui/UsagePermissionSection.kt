@@ -104,43 +104,7 @@ fun UsagePermissionSection(
 
     when (val status = permissionStatus) {
         is UsagePermissionStatus.Granted -> {
-            ElevatedCard(
-                modifier = modifier.fillMaxWidth(),
-                colors = CardDefaults.elevatedCardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant
-                )
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.CheckCircle,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(32.dp)
-                    )
-                    Spacer(modifier = Modifier.size(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Usage Access Active",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = "Per-app network statistics monitoring is enabled and operational.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    SuggestionChip(
-                        onClick = {},
-                        label = { Text("Granted") }
-                    )
-                }
-            }
+            // Permission is already approved; keep the main UI uncluttered.
         }
 
         is UsagePermissionStatus.Required -> {

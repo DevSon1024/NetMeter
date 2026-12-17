@@ -70,7 +70,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.devson.netmeter.core.navigation.Screen
+import com.devson.netmeter.core.permission.UsagePermissionStatus
 import com.devson.netmeter.core.permission.UsagePermissionViewModel
+import com.devson.netmeter.core.ui.InfoModalButton
 import com.devson.netmeter.core.ui.UsagePermissionSection
 import com.devson.netmeter.core.util.ConnectionType
 import com.devson.netmeter.core.util.CurrentNetworkState
@@ -117,8 +119,10 @@ fun DashboardScreen(
             )
         }
 
-        // Usage Access Permission Status & Onboarding Banner
-        UsagePermissionSection(viewModel = permissionViewModel)
+        // Usage Access Permission Onboarding Banner (only when not granted)
+        if (permissionStatus != UsagePermissionStatus.Granted) {
+            UsagePermissionSection(viewModel = permissionViewModel)
+        }
 
         // Error Banner if refresh failed
         if (uiState.errorMessage != null) {
@@ -689,11 +693,17 @@ private fun HourlyUsageChartPlaceholder(
                         fontWeight = FontWeight.SemiBold
                     )
                 }
-                Text(
-                    text = "4-hour intervals",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "4-hour intervals",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    InfoModalButton(
+                        title = "Today's Activity Timeline",
+                        message = "This chart shows the distribution of aggregate device traffic across 4-hour intervals over the course of today."
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -744,14 +754,6 @@ private fun HourlyUsageChartPlaceholder(
                     }
                 }
             }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Text(
-                text = "Chart shows distribution of aggregate device traffic over the course of today.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
         }
     }
 }

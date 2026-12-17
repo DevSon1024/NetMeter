@@ -65,6 +65,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.devson.netmeter.core.domain.model.SpeedTestPhase
 import com.devson.netmeter.core.domain.model.SpeedTestRecord
+import com.devson.netmeter.core.ui.InfoModalButton
 import com.devson.netmeter.core.util.FormatUtils
 import java.util.Locale
 
@@ -83,16 +84,22 @@ fun SpeedTestScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Screen Title Header
-        Text(
-            text = "Internet Speed Test",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-
-        // Clear Warning Banner: Test Consumes Internet Data
-        DataConsumptionWarningCard()
+        // Screen Title Header with Info Modal
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = "Internet Speed Test",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            InfoModalButton(
+                title = "Speed Test Data Notice",
+                message = "Speed tests transfer bounded real data (~10–15 MB) over your active connection against ${uiState.serverHost}. Tests are strictly user-initiated and never run automatically."
+            )
+        }
 
         // Circular Animated Speed Gauge
         SpeedGaugeCard(

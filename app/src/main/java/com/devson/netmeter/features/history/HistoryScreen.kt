@@ -85,6 +85,7 @@ import com.devson.netmeter.core.domain.model.DailyUsageRecord
 import com.devson.netmeter.core.domain.model.HistoryDataSource
 import com.devson.netmeter.core.domain.model.HistoryPeriod
 import com.devson.netmeter.core.permission.UsagePermissionViewModel
+import com.devson.netmeter.core.ui.InfoModalButton
 import com.devson.netmeter.core.ui.UsagePermissionSection
 import com.devson.netmeter.core.util.FormatUtils
 
@@ -126,9 +127,11 @@ fun HistoryScreen(
             )
         }
 
-        // Usage Access Permission Banner
-        item {
-            UsagePermissionSection(viewModel = permissionViewModel)
+        // Usage Access Permission Banner (only shown when permission is not yet approved)
+        if (!uiState.isPermissionGranted) {
+            item {
+                UsagePermissionSection(viewModel = permissionViewModel)
+            }
         }
 
         // Period Selection Filter Chips
@@ -258,16 +261,22 @@ private fun HistoryHeader(
             }
         }
 
-        IconButton(
-            onClick = onRefresh,
-            enabled = !isRefreshing,
-            modifier = Modifier.size(48.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Default.Refresh,
-                contentDescription = "Refresh history logs",
-                tint = MaterialTheme.colorScheme.primary
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            InfoModalButton(
+                title = "Network History & Data Sources",
+                message = "Historical daily usage is aggregated locally using Android NetworkStatsManager counters and NetMeter's on-device daily snapshots. Tap any bar or day card to inspect its Wi-Fi, Mobile, Download, and Upload breakdown."
             )
+            IconButton(
+                onClick = onRefresh,
+                enabled = !isRefreshing,
+                modifier = Modifier.size(48.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Refresh,
+                    contentDescription = "Refresh history logs",
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
         }
     }
 }

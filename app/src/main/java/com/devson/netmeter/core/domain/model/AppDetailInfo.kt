@@ -13,5 +13,7 @@ data class AppDetailInfo(
     val lastUpdateTime: Long,
     val installerPackageName: String?,
     val permissions: List<AppPermission>,
-    val storageResult: AppStorageResult
+    val storageResult: AppStorageResult,
+    val sourceDir: String? = null,
+    val apkSizeBytes: Long = 0L
 )

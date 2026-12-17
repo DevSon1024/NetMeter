@@ -1,5 +1,7 @@
 package com.devson.netmeter.features.appinspector
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +28,7 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Security
@@ -39,16 +42,23 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.SecondaryScrollableTabRow
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.SuggestionChipDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
@@ -70,7 +80,17 @@ import com.devson.netmeter.core.domain.model.AppPermission
 import com.devson.netmeter.core.domain.model.AppStorageResult
 import com.devson.netmeter.core.domain.model.PermissionType
 import com.devson.netmeter.core.permission.UsagePermissionHelper
+import com.devson.netmeter.core.ui.InfoModalButton
 import com.devson.netmeter.core.util.FormatUtils
+import com.devson.netmeter.features.apkanalyzer.domain.model.ApkAnalysisResult
+import com.devson.netmeter.features.apkanalyzer.ui.components.ApkComponentsTab
+import com.devson.netmeter.features.apkanalyzer.ui.components.ApkFilesTab
+import com.devson.netmeter.features.apkanalyzer.ui.components.ApkManifestTab
+import com.devson.netmeter.features.apkanalyzer.ui.components.ApkOverviewTab
+import com.devson.netmeter.features.apkanalyzer.ui.components.ApkPermissionsTab
+import com.devson.netmeter.features.apkanalyzer.ui.components.ApkSecurityTab
+import com.devson.netmeter.features.apkanalyzer.ui.components.ApkSignatureTab
+import androidx.compose.ui.unit.sp
 
 enum class PermissionFilter(val label: String) {
     ALL("All"),
@@ -180,7 +200,8 @@ fun AppDetailScreen(
             is AppDetailContentState.Success -> {
                 AppDetailContent(
                     detail = detailState.detail,
-                    onNavigateBack = onNavigateBack,
+                    uiState = uiState,
+                    viewModel = viewModel,
                     onRefresh = { viewModel.loadAppDetails(packageName, isRefresh = true) },
                     onCopyPackage = { viewModel.copyPackageName(context, detailState.detail.packageName) },
                     onLaunchApp = { viewModel.launchApp(context, detailState.detail.packageName) },
@@ -202,7 +223,8 @@ fun AppDetailScreen(
 @Composable
 private fun AppDetailContent(
     detail: AppDetailInfo,
-    onNavigateBack: () -> Unit,
+    uiState: AppInspectorUiState,
+    viewModel: AppInspectorViewModel,
     onRefresh: () -> Unit,
     onCopyPackage: () -> Unit,
     onLaunchApp: () -> Unit,
@@ -211,95 +233,491 @@ private fun AppDetailContent(
     onOpenStorage: () -> Unit,
     onGrantUsageAccess: () -> Unit
 ) {
-    var selectedPermFilter by remember { mutableStateOf(PermissionFilter.ALL) }
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            viewModel.exportApkReport(uri)
+        }
+    }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 0.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        // App Header Card
-        item {
-            ElevatedCard(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.elevatedCardColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
+    val apkResult = uiState.apkAnalysisResult
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        // Compact App Header Surface
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 2.dp
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        InspectorAppIcon(
-                            packageName = detail.packageName,
-                            modifier = Modifier.size(56.dp)
-                        )
+                    InspectorAppIcon(
+                        packageName = detail.packageName,
+                        modifier = Modifier.size(52.dp)
+                    )
 
-                        Column(modifier = Modifier.weight(1f)) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = detail.appName,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
                             Text(
-                                text = detail.appName,
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold
+                                text = detail.packageName,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontFamily = FontFamily.Monospace,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
                             )
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            IconButton(
+                                onClick = onCopyPackage,
+                                modifier = Modifier.size(32.dp)
                             ) {
-                                Text(
-                                    text = detail.packageName,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontFamily = FontFamily.Monospace,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                Icon(
+                                    imageVector = Icons.Default.ContentCopy,
+                                    contentDescription = "Copy package name",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(15.dp)
                                 )
-                                IconButton(
-                                    onClick = onCopyPackage,
-                                    modifier = Modifier.size(36.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.ContentCopy,
-                                        contentDescription = "Copy package name",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
                             }
                         }
+                        val sizeText = if (detail.apkSizeBytes > 0L) {
+                            " • ${FormatUtils.formatBytes(detail.apkSizeBytes)}"
+                        } else ""
+                        Text(
+                            text = "v${detail.versionName ?: "1.0"} (${detail.versionCode})$sizeText",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
 
+                    if (apkResult != null) {
                         IconButton(
-                            onClick = onRefresh,
-                            modifier = Modifier.size(48.dp)
+                            onClick = { exportLauncher.launch("${detail.packageName}_report.json") },
+                            modifier = Modifier.size(40.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Refresh,
-                                contentDescription = "Refresh",
+                                imageVector = Icons.Default.FileDownload,
+                                contentDescription = "Export JSON Report",
                                 tint = MaterialTheme.colorScheme.primary
                             )
                         }
                     }
 
-                    // Chips for System/User and Launchable
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    IconButton(
+                        onClick = onRefresh,
+                        modifier = Modifier.size(40.dp)
                     ) {
-                        SuggestionChip(
-                            onClick = {},
-                            label = { Text(if (detail.isSystemApp) "System Application" else "User Installed") }
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = "Refresh",
+                            tint = MaterialTheme.colorScheme.primary
                         )
-                        SuggestionChip(
-                            onClick = {},
-                            label = { Text(if (detail.isLaunchable) "Launchable" else "No Launcher Activity") }
-                        )
+                    }
+                }
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SuggestionChip(
+                        onClick = {},
+                        label = { Text(if (detail.isSystemApp) "System App" else "User App") }
+                    )
+                    SuggestionChip(
+                        onClick = {},
+                        label = { Text(if (detail.isLaunchable) "Launchable" else "No Launcher") }
+                    )
+                    if (uiState.isAnalyzingApk) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                            Text(
+                                text = "Analyzing APK...",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
                     }
                 }
             }
         }
+
+        // Scrollable Tabs for NetMeter Overview + Full APK Analyzer Sections
+        SecondaryScrollableTabRow(
+            selectedTabIndex = uiState.selectedDetailTab.ordinal,
+            modifier = Modifier.fillMaxWidth(),
+            edgePadding = 12.dp,
+            divider = {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+            }
+        ) {
+            AppDetailTab.entries.forEach { tab ->
+                val countBadge = if (apkResult != null) {
+                    when (tab) {
+                        AppDetailTab.PERMISSIONS -> "(${apkResult.permissionSummary.totalCount})"
+                        AppDetailTab.COMPONENTS -> "(${apkResult.components.size})"
+                        AppDetailTab.SECURITY -> "(${apkResult.security.findings.size})"
+                        AppDetailTab.FILES -> "(${apkResult.archive.dexFiles.size} DEX)"
+                        else -> ""
+                    }
+                } else if (tab == AppDetailTab.PERMISSIONS) {
+                    "(${detail.permissions.size})"
+                } else ""
+
+                Tab(
+                    selected = uiState.selectedDetailTab == tab,
+                    onClick = { viewModel.selectDetailTab(tab) },
+                    text = {
+                        Text(
+                            text = "${tab.title} $countBadge".trim(),
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = if (uiState.selectedDetailTab == tab) FontWeight.Bold else FontWeight.Medium,
+                                fontSize = 12.sp
+                            )
+                        )
+                    }
+                )
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .weight(1f)
+        ) {
+            when (uiState.selectedDetailTab) {
+                AppDetailTab.OVERVIEW -> {
+                    AppOverviewAndUsageTab(
+                        detail = detail,
+                        apkResult = apkResult,
+                        onLaunchApp = onLaunchApp,
+                        onOpenAppInfo = onOpenAppInfo,
+                        onOpenPermissions = onOpenPermissions,
+                        onOpenStorage = onOpenStorage,
+                        onGrantUsageAccess = onGrantUsageAccess
+                    )
+                }
+                AppDetailTab.PERMISSIONS -> {
+                    AppPermissionsUnifiedTab(
+                        detail = detail,
+                        apkResult = apkResult,
+                        isAnalyzingApk = uiState.isAnalyzingApk,
+                        apkAnalysisError = uiState.apkAnalysisError,
+                        uiState = uiState,
+                        viewModel = viewModel
+                    )
+                }
+                AppDetailTab.COMPONENTS -> {
+                    ApkAnalysisTabContainer(
+                        apkResult = apkResult,
+                        isAnalyzing = uiState.isAnalyzingApk,
+                        error = uiState.apkAnalysisError
+                    ) { result ->
+                        ApkComponentsTab(
+                            components = result.components,
+                            summary = result.componentsSummary,
+                            searchQuery = uiState.apkCompSearchQuery,
+                            onSearchQueryChange = { viewModel.setApkCompSearchQuery(it) },
+                            selectedType = uiState.apkCompType,
+                            onTypeSelected = { viewModel.setApkCompType(it) },
+                            onlyExported = uiState.apkCompExportedOnly,
+                            onToggleExportedOnly = { viewModel.toggleApkCompExportedOnly() }
+                        )
+                    }
+                }
+                AppDetailTab.SIGNATURE -> {
+                    ApkAnalysisTabContainer(
+                        apkResult = apkResult,
+                        isAnalyzing = uiState.isAnalyzingApk,
+                        error = uiState.apkAnalysisError
+                    ) { result ->
+                        ApkSignatureTab(signatureInfo = result.signature)
+                    }
+                }
+                AppDetailTab.SECURITY -> {
+                    ApkAnalysisTabContainer(
+                        apkResult = apkResult,
+                        isAnalyzing = uiState.isAnalyzingApk,
+                        error = uiState.apkAnalysisError
+                    ) { result ->
+                        ApkSecurityTab(
+                            securityReport = result.security,
+                            selectedSeverity = uiState.apkSecuritySeverity,
+                            onSeveritySelected = { viewModel.setApkSecuritySeverity(it) }
+                        )
+                    }
+                }
+                AppDetailTab.FILES -> {
+                    ApkAnalysisTabContainer(
+                        apkResult = apkResult,
+                        isAnalyzing = uiState.isAnalyzingApk,
+                        error = uiState.apkAnalysisError
+                    ) { result ->
+                        ApkFilesTab(archiveInfo = result.archive)
+                    }
+                }
+                AppDetailTab.MANIFEST -> {
+                    ApkAnalysisTabContainer(
+                        apkResult = apkResult,
+                        isAnalyzing = uiState.isAnalyzingApk,
+                        error = uiState.apkAnalysisError
+                    ) { result ->
+                        ApkManifestTab(manifestData = result.manifest)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ApkAnalysisTabContainer(
+    apkResult: ApkAnalysisResult?,
+    isAnalyzing: Boolean,
+    error: String?,
+    content: @Composable (ApkAnalysisResult) -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+    ) {
+        when {
+            apkResult != null -> content(apkResult)
+            isAnalyzing -> {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        CircularProgressIndicator()
+                        Text(
+                            text = "Running offline APK static analysis...",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+            else -> {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                        )
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Info,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = error ?: "APK static analysis unavailable for this package.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppPermissionsUnifiedTab(
+    detail: AppDetailInfo,
+    apkResult: ApkAnalysisResult?,
+    isAnalyzingApk: Boolean,
+    apkAnalysisError: String?,
+    uiState: AppInspectorUiState,
+    viewModel: AppInspectorViewModel
+) {
+    var showApkCategorized by remember { mutableStateOf(false) }
+    var selectedPermFilter by remember { mutableStateOf(PermissionFilter.ALL) }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        SingleChoiceSegmentedButtonRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+        ) {
+            SegmentedButton(
+                selected = !showApkCategorized,
+                onClick = { showApkCategorized = false },
+                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)
+            ) {
+                Text("Runtime Status (${detail.permissions.size})", maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            SegmentedButton(
+                selected = showApkCategorized,
+                onClick = { showApkCategorized = true },
+                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2)
+            ) {
+                val apkCount = apkResult?.permissionSummary?.totalCount
+                Text(
+                    text = if (apkCount != null) "APK Categorized ($apkCount)" else "APK Categorized",
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        if (showApkCategorized) {
+            ApkAnalysisTabContainer(
+                apkResult = apkResult,
+                isAnalyzing = isAnalyzingApk,
+                error = apkAnalysisError
+            ) { result ->
+                ApkPermissionsTab(
+                    permissions = result.permissions,
+                    summary = result.permissionSummary,
+                    searchQuery = uiState.apkPermSearchQuery,
+                    onSearchQueryChange = { viewModel.setApkPermSearchQuery(it) },
+                    selectedCategory = uiState.apkPermCategory,
+                    onCategorySelected = { viewModel.setApkPermCategory(it) },
+                    onlyDangerous = uiState.apkPermDangerousOnly,
+                    onToggleDangerousOnly = { viewModel.toggleApkPermDangerousOnly() }
+                )
+            }
+        } else {
+            val totalPerms = detail.permissions.size
+            val majorCount = detail.permissions.count { it.isMajor }
+            val grantedCount = detail.permissions.count { it.isGranted }
+            val runtimeCount = detail.permissions.count { it.type == PermissionType.RUNTIME }
+
+            val filteredPerms = detail.permissions.filter { perm ->
+                when (selectedPermFilter) {
+                    PermissionFilter.ALL -> true
+                    PermissionFilter.MAJOR -> perm.isMajor
+                    PermissionFilter.GRANTED -> perm.isGranted
+                    PermissionFilter.DENIED -> !perm.isGranted
+                    PermissionFilter.RUNTIME -> perm.type == PermissionType.RUNTIME
+                }
+            }
+
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp),
+                contentPadding = PaddingValues(bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "$majorCount major • $grantedCount granted • ${totalPerms - grantedCount} denied • $runtimeCount runtime",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+                            InfoModalButton(
+                                title = "Declared Permissions",
+                                message = "Reports permissions declared in the manifest via PackageManager along with their live grant state on this device. Major device capabilities (Camera, Storage, Location, Microphone, etc.) are highlighted at the top."
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            PermissionFilter.entries.forEach { filter ->
+                                FilterChip(
+                                    selected = selectedPermFilter == filter,
+                                    onClick = { selectedPermFilter = filter },
+                                    label = { Text(filter.label) }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (filteredPerms.isEmpty()) {
+                    item {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                            )
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "No permissions match the selected filter.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    items(filteredPerms, key = { it.name }) { perm ->
+                        PermissionItemCard(permission = perm)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppOverviewAndUsageTab(
+    detail: AppDetailInfo,
+    apkResult: ApkAnalysisResult?,
+    onLaunchApp: () -> Unit,
+    onOpenAppInfo: () -> Unit,
+    onOpenPermissions: () -> Unit,
+    onOpenStorage: () -> Unit,
+    onGrantUsageAccess: () -> Unit
+) {
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
 
         // Action Buttons Row
         item {
@@ -504,9 +922,25 @@ private fun AppDetailContent(
                     MetadataRow("Version Code", detail.versionCode.toString())
                     MetadataRow("Target SDK", detail.targetSdkVersion?.let { "API $it" } ?: "Unavailable")
                     MetadataRow("Minimum SDK", detail.minSdkVersion?.let { "API $it" } ?: "Unavailable")
+                    apkResult?.metadata?.compileSdkVersion?.let { compileSdk ->
+                        MetadataRow("Compile SDK", "API $compileSdk")
+                    }
                     MetadataRow("First Installed", FormatUtils.formatDateTime(detail.firstInstallTime))
                     MetadataRow("Last Updated", FormatUtils.formatDateTime(detail.lastUpdateTime))
                     MetadataRow("Installer / Source", detail.installerPackageName ?: "Direct Install / System")
+                    if (!detail.sourceDir.isNullOrBlank()) {
+                        MetadataRow("APK Path", detail.sourceDir)
+                    }
+                    if (detail.apkSizeBytes > 0L) {
+                        MetadataRow("APK Size", FormatUtils.formatBytes(detail.apkSizeBytes))
+                    }
+                    if (apkResult != null) {
+                        MetadataRow("DEX Files", "${apkResult.archive.dexFiles.size}")
+                        if (apkResult.metadata.supportedAbis.isNotEmpty()) {
+                            MetadataRow("Supported ABIs", apkResult.metadata.supportedAbis.joinToString(", "))
+                        }
+                        MetadataRow("Security Findings", "${apkResult.security.findings.size} (${apkResult.security.highRiskCount} high-risk)")
+                    }
                 }
             }
         }
@@ -518,89 +952,6 @@ private fun AppDetailContent(
                 onOpenStorage = onOpenStorage,
                 onGrantUsageAccess = onGrantUsageAccess
             )
-        }
-
-        // Permissions Section Header & Filter
-        item {
-            val totalPerms = detail.permissions.size
-            val majorCount = detail.permissions.count { it.isMajor }
-            val grantedCount = detail.permissions.count { it.isGranted }
-            val runtimeCount = detail.permissions.count { it.type == PermissionType.RUNTIME }
-
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "Declared Permissions ($totalPerms)",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Text(
-                    text = "$majorCount major • $grantedCount granted • ${totalPerms - grantedCount} denied • $runtimeCount runtime",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                // Permissions Filter Chips
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    PermissionFilter.entries.forEach { filter ->
-                        FilterChip(
-                            selected = selectedPermFilter == filter,
-                            onClick = { selectedPermFilter = filter },
-                            label = { Text(filter.label) }
-                        )
-                    }
-                }
-
-                Text(
-                    text = "Reports permissions declared in the manifest via PackageManager. Major device capabilities (Camera, Storage, Vibration, etc.) are highlighted at the top.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-
-        // Permissions List
-        val filteredPerms = detail.permissions.filter { perm ->
-            when (selectedPermFilter) {
-                PermissionFilter.ALL -> true
-                PermissionFilter.MAJOR -> perm.isMajor
-                PermissionFilter.GRANTED -> perm.isGranted
-                PermissionFilter.DENIED -> !perm.isGranted
-                PermissionFilter.RUNTIME -> perm.type == PermissionType.RUNTIME
-            }
-        }
-
-        if (filteredPerms.isEmpty()) {
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                    )
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "No permissions match the selected filter.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-        } else {
-            items(filteredPerms, key = { it.name }) { perm ->
-                PermissionItemCard(permission = perm)
-            }
         }
     }
 }

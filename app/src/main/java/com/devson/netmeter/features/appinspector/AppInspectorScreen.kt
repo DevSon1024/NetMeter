@@ -46,8 +46,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -57,6 +59,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -77,7 +80,9 @@ import androidx.core.graphics.createBitmap
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.devson.netmeter.core.domain.model.InstalledApp
+import com.devson.netmeter.core.ui.InfoModalButton
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppInspectorScreen(
     modifier: Modifier = Modifier,
@@ -136,7 +141,7 @@ fun AppInspectorScreen(
                         }
                     } else {
                         IconButton(
-                            onClick = { viewModel.loadInstalledApps(isRefresh = true) },
+                            onClick = { viewModel.refreshApps() },
                             modifier = Modifier.size(36.dp)
                         ) {
                             Icon(
@@ -175,16 +180,80 @@ fun AppInspectorScreen(
                             .weight(1f),
                         contentAlignment = Alignment.Center
                     ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            CircularProgressIndicator()
-                            Text(
-                                text = "Querying installed applications...",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                        ElevatedCard(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.elevatedCardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                             )
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                val hasTotal = uiState.totalCount > 0
+                                val progressFraction = if (hasTotal) {
+                                    (uiState.scannedCount.toFloat() / uiState.totalCount.toFloat()).coerceIn(0f, 1f)
+                                } else {
+                                    0f
+                                }
+                                val percent = if (hasTotal) {
+                                    ((uiState.scannedCount * 100f) / uiState.totalCount).toInt().coerceIn(0, 100)
+                                } else {
+                                    0
+                                }
+
+                                Text(
+                                    text = uiState.loadingStatusText.ifEmpty { "Scanning installed apps..." },
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+
+                                if (hasTotal) {
+                                    LinearProgressIndicator(
+                                        progress = { progressFraction },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(6.dp)
+                                            .clip(RoundedCornerShape(3.dp))
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "${uiState.scannedCount} / ${uiState.totalCount} apps",
+                                            style = MaterialTheme.typography.labelLarge.copy(
+                                                fontFeatureSettings = "tnum",
+                                                fontWeight = FontWeight.Bold
+                                            ),
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                        Text(
+                                            text = "$percent%",
+                                            style = MaterialTheme.typography.labelLarge.copy(
+                                                fontFeatureSettings = "tnum",
+                                                fontWeight = FontWeight.Bold
+                                            ),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                } else {
+                                    LinearProgressIndicator(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(6.dp)
+                                            .clip(RoundedCornerShape(3.dp))
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -276,43 +345,70 @@ fun AppInspectorScreen(
                 }
 
                 is AppListContentState.Success -> {
-                    // Header count & Android package visibility notice
+                    // Header count & incremental refresh status
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "Showing ${state.filteredCount} of ${state.totalCount} apps",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = "Showing ${state.filteredCount} of ${state.totalCount} apps",
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            InfoModalButton(
+                                title = "Package Visibility",
+                                message = "Android package visibility rules govern which installed packages are discoverable. NetMeter displays all user, launchable, and system-visible packages exposed by the system."
+                            )
+                        }
                         if (uiState.isRefreshing) {
-                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                if (uiState.totalCount > 0 && uiState.loadingStatusText.isNotEmpty()) {
+                                    Text(
+                                        text = uiState.loadingStatusText,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFeatureSettings = "tnum"
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            }
                         }
                     }
 
-                    LazyColumn(
+                    PullToRefreshBox(
+                        isRefreshing = uiState.isRefreshing,
+                        onRefresh = { viewModel.refreshApps() },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                            .weight(1f)
                     ) {
-                        item {
-                            PackageVisibilityNoticeCard()
-                        }
-
-                        items(
-                            items = state.apps,
-                            key = { it.packageName }
-                        ) { app ->
-                            AppListItemCard(
-                                app = app,
-                                onAppSelected = { onAppSelected(app.packageName) },
-                                onCopyPackage = { viewModel.copyPackageName(context, app.packageName) },
-                                onLaunchApp = { viewModel.launchApp(context, app.packageName) }
-                            )
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(
+                                items = state.apps,
+                                key = { it.packageName }
+                            ) { app ->
+                                AppListItemCard(
+                                    app = app,
+                                    onAppSelected = { onAppSelected(app.packageName) },
+                                    onCopyPackage = { viewModel.copyPackageName(context, app.packageName) },
+                                    onLaunchApp = { viewModel.launchApp(context, app.packageName) }
+                                )
+                            }
                         }
                     }
                 }
