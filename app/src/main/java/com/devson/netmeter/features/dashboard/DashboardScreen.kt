@@ -1,15 +1,25 @@
 package com.devson.netmeter.features.dashboard
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -24,18 +34,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Analytics
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CellTower
-import androidx.compose.material.icons.filled.DataUsage
-import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Lan
-import androidx.compose.material.icons.filled.NetworkCheck
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SignalWifiBad
 import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material.icons.filled.Wifi
@@ -45,6 +51,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -55,13 +62,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -69,7 +81,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.devson.netmeter.core.navigation.Screen
 import com.devson.netmeter.core.permission.UsagePermissionStatus
 import com.devson.netmeter.core.permission.UsagePermissionViewModel
 import com.devson.netmeter.core.ui.InfoModalButton
@@ -83,11 +94,11 @@ fun DashboardScreen(
     modifier: Modifier = Modifier,
     viewModel: DashboardViewModel = viewModel(),
     permissionViewModel: UsagePermissionViewModel = viewModel(),
-    onNavigateToScreen: (String) -> Unit = {}
+    onNavigateToAppUsage: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val permissionStatus by permissionViewModel.permissionStatus.collectAsStateWithLifecycle()
-    val context = LocalContext.current
+    var isRefreshDetailsExpanded by remember { mutableStateOf(false) }
 
     // Recheck and reload whenever permission status changes
     LaunchedEffect(permissionStatus) {
@@ -99,16 +110,8 @@ fun DashboardScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Top Header Row with Time Range and Refresh Button
-        DashboardHeader(
-            timeRangeDescription = uiState.timeRangeDescription,
-            lastRefreshedTime = uiState.lastRefreshedTime,
-            isRefreshing = uiState.isRefreshing,
-            onRefresh = { viewModel.refresh() }
-        )
-
         if (uiState.isRefreshing) {
             LinearProgressIndicator(
                 modifier = Modifier
@@ -161,16 +164,40 @@ fun DashboardScreen(
             }
         }
 
-        // Current Active Network Connection Card
-        LiveConnectionCard(connectionState = uiState.connectionState)
+        // First Content Item: Active Connection Card with Dual-Action Refresh
+        LiveConnectionCard(
+            connectionState = uiState.connectionState,
+            isRefreshing = uiState.isRefreshing,
+            onRefresh = { viewModel.refresh() },
+            onToggleDetails = { isRefreshDetailsExpanded = !isRefreshDetailsExpanded }
+        )
 
-        // Hero Today's Usage Summary Card
+        // Expanding Refresh & Overview Details Card (toggled by long-pressing Refresh)
+        AnimatedVisibility(
+            visible = isRefreshDetailsExpanded,
+            enter = expandVertically(
+                animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
+            ) + fadeIn(animationSpec = tween(200)),
+            exit = shrinkVertically(
+                animationSpec = tween(180)
+            ) + fadeOut(animationSpec = tween(160))
+        ) {
+            RefreshOverviewDetailsCard(
+                timeRangeDescription = uiState.timeRangeDescription,
+                lastRefreshedTime = uiState.lastRefreshedTime,
+                isRefreshing = uiState.isRefreshing,
+                onRefreshNow = { viewModel.refresh() },
+                onCollapse = { isRefreshDetailsExpanded = false }
+            )
+        }
+
+        // Hero Today's Usage Summary Card (navigates to App Usage)
         TodayUsageHeroCard(
             totalUsage = uiState.todayTotalUsage,
             isPermissionGranted = uiState.isPermissionGranted,
             isLoading = uiState.isLoading,
             onGrantPermission = { permissionViewModel.openExplanationDialog() },
-            onCardClick = { onNavigateToScreen(Screen.AppUsage.route) }
+            onCardClick = onNavigateToAppUsage
         )
 
         // Wi-Fi and Mobile Split Summary Cards
@@ -200,29 +227,26 @@ fun DashboardScreen(
             )
         }
 
-        // Accessible Chart Placeholder
+        // Activity Timeline Card
         HourlyUsageChartPlaceholder(
             points = uiState.hourlyDistribution,
             isPermissionGranted = uiState.isPermissionGranted,
             isLoading = uiState.isLoading
         )
 
-        // Quick Navigation to Features
-        NavigationShortcutsSection(
-            onNavigate = onNavigateToScreen
-        )
-
         Spacer(modifier = Modifier.height(16.dp))
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun DashboardHeader(
-    timeRangeDescription: String,
-    lastRefreshedTime: String,
+private fun LiveConnectionCard(
+    connectionState: CurrentNetworkState,
     isRefreshing: Boolean,
-    onRefresh: () -> Unit
+    onRefresh: () -> Unit,
+    onToggleDetails: () -> Unit
 ) {
+    val haptic = LocalHapticFeedback.current
     val infiniteTransition = rememberInfiniteTransition(label = "refresh_spin")
     val rotation by infiniteTransition.animateFloat(
         initialValue = 0f,
@@ -233,54 +257,6 @@ private fun DashboardHeader(
         label = "rotation"
     )
 
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = "Today's Overview",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-            if (timeRangeDescription.isNotBlank()) {
-                Text(
-                    text = timeRangeDescription,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            if (lastRefreshedTime.isNotBlank()) {
-                Text(
-                    text = "Refreshed at $lastRefreshedTime",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-        }
-
-        IconButton(
-            onClick = onRefresh,
-            enabled = !isRefreshing,
-            modifier = Modifier.size(48.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Default.Refresh,
-                contentDescription = "Refresh usage statistics",
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = if (isRefreshing) Modifier.rotate(rotation) else Modifier
-            )
-        }
-    }
-}
-
-@Composable
-private fun LiveConnectionCard(
-    connectionState: CurrentNetworkState
-) {
     val icon = when (connectionState.type) {
         ConnectionType.WIFI -> Icons.Default.Wifi
         ConnectionType.CELLULAR -> Icons.Default.CellTower
@@ -304,12 +280,13 @@ private fun LiveConnectionCard(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
@@ -356,6 +333,135 @@ private fun LiveConnectionCard(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                 )
             }
+
+            Spacer(modifier = Modifier.width(4.dp))
+
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .combinedClickable(
+                        role = Role.Button,
+                        onClick = onRefresh,
+                        onLongClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onToggleDetails()
+                        }
+                    )
+                    .semantics {
+                        contentDescription = "Refresh statistics. Tap to refresh, hold for overview details"
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Refresh,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .size(20.dp)
+                        .then(if (isRefreshing) Modifier.rotate(rotation) else Modifier)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RefreshOverviewDetailsCard(
+    timeRangeDescription: String,
+    lastRefreshedTime: String,
+    isRefreshing: Boolean,
+    onRefreshNow: () -> Unit,
+    onCollapse: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Overview & Refresh Details",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                IconButton(
+                    onClick = onCollapse,
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Collapse details",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
+            if (timeRangeDescription.isNotBlank()) {
+                Text(
+                    text = "Window: $timeRangeDescription",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (lastRefreshedTime.isNotBlank()) {
+                        "Last refreshed: $lastRefreshedTime"
+                    } else {
+                        "Last refreshed: Just now"
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = if (isRefreshing) "Syncing..." else "Synced",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Text(
+                text = "Android NetworkStatsManager aggregates usage into periodic system buckets; very recent bytes may take a brief moment to flush.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                FilledTonalButton(
+                    onClick = onRefreshNow,
+                    enabled = !isRefreshing,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Refresh Now")
+                }
+            }
         }
     }
 }
@@ -371,6 +477,7 @@ private fun TodayUsageHeroCard(
     ElevatedCard(
         onClick = { if (isPermissionGranted) onCardClick() },
         modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(
@@ -389,17 +496,38 @@ private fun TodayUsageHeroCard(
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        text = "Today",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                    ) {
+                        Text(
+                            text = "Today",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                    if (isPermissionGranted) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            modifier = Modifier.size(28.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                    contentDescription = "Open App Usage",
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
@@ -757,118 +885,6 @@ private fun HourlyUsageChartPlaceholder(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun NavigationShortcutsSection(
-    onNavigate: (String) -> Unit
-) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Text(
-            text = "Explore & Analyze",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(vertical = 4.dp)
-        )
-
-        ShortcutNavigationCard(
-            title = "App Usage",
-            subtitle = "Monitor per-app download and upload consumption",
-            icon = Icons.Default.DataUsage,
-            onClick = { onNavigate(Screen.AppUsage.route) }
-        )
-
-        ShortcutNavigationCard(
-            title = "Historical Logs",
-            subtitle = "Review weekly and monthly bandwidth analytics",
-            icon = Icons.Default.History,
-            onClick = { onNavigate(Screen.History.route) }
-        )
-
-        ShortcutNavigationCard(
-            title = "Speed Test",
-            subtitle = "Verify network latency, download and upload speeds",
-            icon = Icons.Default.NetworkCheck,
-            onClick = { onNavigate(Screen.SpeedTest.route) }
-        )
-
-        ShortcutNavigationCard(
-            title = "App Inspector",
-            subtitle = "Search installed packages, permissions, and storage info",
-            icon = Icons.Default.Search,
-            onClick = { onNavigate(Screen.AppInspector.route) }
-        )
-
-        ShortcutNavigationCard(
-            title = "APK Analyzer",
-            subtitle = "Inspect APK packages, permissions, DEX, and security offline",
-            icon = Icons.Default.Analytics,
-            onClick = { onNavigate(Screen.ApkAnalyzer.route) }
-        )
-    }
-}
-
-@Composable
-private fun ShortcutNavigationCard(
-    title: String,
-    subtitle: String,
-    icon: ImageVector,
-    onClick: () -> Unit
-) {
-    OutlinedCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier.size(40.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.width(14.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp)
-            )
         }
     }
 }

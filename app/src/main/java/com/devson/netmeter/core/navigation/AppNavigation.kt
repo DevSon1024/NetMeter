@@ -129,19 +129,9 @@ fun AppNavigation(
         composable(Screen.Dashboard.route) {
             DashboardScreen(
                 permissionViewModel = permissionViewModel,
-                onNavigateToScreen = { route ->
-                    if (route in bottomNavRoutes) {
-                        navController.navigate(route) {
-                            popUpTo(navController.graph.findStartDestination().id) {
-                                saveState = true
-                            }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    } else {
-                        navController.navigate(route) {
-                            launchSingleTop = true
-                        }
+                onNavigateToAppUsage = {
+                    navController.navigate(Screen.AppUsage.route) {
+                        launchSingleTop = true
                     }
                 }
             )
