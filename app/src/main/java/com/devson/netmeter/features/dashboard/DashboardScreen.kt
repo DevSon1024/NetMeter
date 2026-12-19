@@ -169,7 +169,8 @@ fun DashboardScreen(
             totalUsage = uiState.todayTotalUsage,
             isPermissionGranted = uiState.isPermissionGranted,
             isLoading = uiState.isLoading,
-            onGrantPermission = { permissionViewModel.openExplanationDialog() }
+            onGrantPermission = { permissionViewModel.openExplanationDialog() },
+            onCardClick = { onNavigateToScreen(Screen.AppUsage.route) }
         )
 
         // Wi-Fi and Mobile Split Summary Cards
@@ -364,9 +365,11 @@ private fun TodayUsageHeroCard(
     totalUsage: UsageMetric?,
     isPermissionGranted: Boolean,
     isLoading: Boolean,
-    onGrantPermission: () -> Unit
+    onGrantPermission: () -> Unit,
+    onCardClick: () -> Unit
 ) {
     ElevatedCard(
+        onClick = { if (isPermissionGranted) onCardClick() },
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {

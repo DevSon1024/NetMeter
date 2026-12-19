@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -37,6 +38,7 @@ fun UnifiedTopBar(
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
     customTitle: String? = null,
+    onNavigateToSettings: (() -> Unit)? = null,
     actions: @Composable (RowScope.() -> Unit)? = null
 ) {
     val title = customTitle ?: when {
@@ -52,14 +54,15 @@ fun UnifiedTopBar(
         currentRoute == Screen.AppInspector.route -> Screen.AppInspector.title
         currentRoute.startsWith("app_inspector_detail") -> Screen.AppInspectorDetail.title
         currentRoute == Screen.ApkAnalyzer.route -> Screen.ApkAnalyzer.title
-        else -> (Screen.bottomNavScreens.find { it.route == currentRoute } ?: Screen.Dashboard).title
+        else -> (Screen.topLevelScreens.find { it.route == currentRoute } ?: Screen.Dashboard).title
     }
 
-    val canNavigateBack = currentRoute != Screen.Dashboard.route &&
-            currentRoute != Screen.AppUsage.route &&
-            currentRoute != Screen.SpeedTest.route &&
-            currentRoute != Screen.Settings.route &&
-            currentRoute != Screen.History.route
+    val isTopLevel = currentRoute == Screen.Dashboard.route ||
+            currentRoute == Screen.AppInspector.route ||
+            currentRoute == Screen.SpeedTest.route ||
+            currentRoute == Screen.ApkAnalyzer.route
+
+    val canNavigateBack = !isTopLevel
 
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
@@ -110,6 +113,20 @@ fun UnifiedTopBar(
                     verticalAlignment = Alignment.CenterVertically,
                     content = actions
                 )
+            } else if (isTopLevel && onNavigateToSettings != null) {
+                IconButton(
+                    onClick = onNavigateToSettings,
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .size(48.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Settings,
+                        contentDescription = "Settings",
+                        modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
     }

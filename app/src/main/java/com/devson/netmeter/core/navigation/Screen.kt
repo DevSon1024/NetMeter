@@ -96,13 +96,22 @@ sealed class Screen(
     )
 
     companion object {
-        val bottomNavScreens: List<Screen>
+        val mainCapsuleScreens: List<Screen>
             get() = listOf(
                 Dashboard,
-                AppUsage,
-                History,
-                SpeedTest,
-                Settings
+                AppInspector,
+                SpeedTest
             )
+
+        val topLevelScreens: List<Screen>
+            get() = listOf(
+                Dashboard,
+                AppInspector,
+                SpeedTest,
+                ApkAnalyzer
+            )
+
+        val bottomNavScreens: List<Screen>
+            get() = mainCapsuleScreens
     }
 }

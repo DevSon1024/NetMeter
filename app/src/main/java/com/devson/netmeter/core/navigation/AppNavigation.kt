@@ -31,10 +31,9 @@ import com.devson.netmeter.features.apkanalyzer.ui.ApkAnalyzerScreen
 
 private val bottomNavRoutes = listOf(
     Screen.Dashboard.route,
-    Screen.AppUsage.route,
-    Screen.History.route,
+    Screen.AppInspector.route,
     Screen.SpeedTest.route,
-    Screen.Settings.route
+    Screen.ApkAnalyzer.route
 )
 
 private fun isBottomNavTransition(initial: String?, target: String?): Boolean {
@@ -131,12 +130,18 @@ fun AppNavigation(
             DashboardScreen(
                 permissionViewModel = permissionViewModel,
                 onNavigateToScreen = { route ->
-                    navController.navigate(route) {
-                        popUpTo(navController.graph.findStartDestination().id) {
-                            saveState = true
+                    if (route in bottomNavRoutes) {
+                        navController.navigate(route) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
                         }
-                        launchSingleTop = true
-                        restoreState = true
+                    } else {
+                        navController.navigate(route) {
+                            launchSingleTop = true
+                        }
                     }
                 }
             )
