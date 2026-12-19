@@ -16,6 +16,22 @@
 
 ---
 
+## Download
+
+<p align="center">
+  <a href="https://netmeter.en.uptodown.com/android" title="Download NetMeter">
+    <img src="https://stc.utdstc.com/img/mediakit/download-gio-big-b.png" alt="Download NetMeter on Uptodown" width="200" />
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/DevSon1024/netmeter/releases/latest">
+    <img src="https://img.shields.io/github/v/release/DevSon1024/netmeter?label=Download%20Latest%20APK&logo=github&style=for-the-badge" alt="Download Latest APK on GitHub" />
+  </a>
+</p>
+
+---
+
 ## Key Features
 
 - **Real-Time Dashboard:** Live overview of today's Wi-Fi and Mobile Data consumption, download/upload split, active connection status, and 4-hour activity timeline.
