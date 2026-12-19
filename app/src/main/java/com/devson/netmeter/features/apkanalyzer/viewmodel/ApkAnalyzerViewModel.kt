@@ -16,8 +16,11 @@ import com.devson.netmeter.features.apkanalyzer.domain.repository.ApkAnalysisPro
 import com.devson.netmeter.features.apkanalyzer.domain.repository.ApkAnalyzerRepository
 import com.devson.netmeter.features.apkanalyzer.domain.repository.ApkHistoryRepository
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -31,6 +34,9 @@ class ApkAnalyzerViewModel @JvmOverloads constructor(
 
     private val _uiState = MutableStateFlow(ApkAnalyzerUiState())
     val uiState: StateFlow<ApkAnalyzerUiState> = _uiState.asStateFlow()
+
+    private val _openDetailsEvent = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val openDetailsEvent: SharedFlow<Unit> = _openDetailsEvent.asSharedFlow()
 
     private var analysisJob: Job? = null
 
@@ -117,6 +123,7 @@ class ApkAnalyzerViewModel @JvmOverloads constructor(
                         } catch (_: Exception) {
                             // Non-fatal history persistence failure
                         }
+                        _openDetailsEvent.tryEmit(Unit)
                     }
                     is ApkAnalysisProgress.Failed -> {
                         _uiState.update {

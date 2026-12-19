@@ -1,12 +1,19 @@
 package com.devson.netmeter.core.navigation
 
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -28,6 +35,8 @@ import androidx.navigation.navArgument
 import com.devson.netmeter.features.appinspector.AppDetailScreen
 import com.devson.netmeter.features.appinspector.AppInspectorScreen
 import com.devson.netmeter.features.apkanalyzer.ui.ApkAnalyzerScreen
+import com.devson.netmeter.features.apkanalyzer.ui.ApkDetailsScreen
+import com.devson.netmeter.features.apkanalyzer.viewmodel.ApkAnalyzerViewModel
 
 private val bottomNavRoutes = listOf(
     Screen.Dashboard.route,
@@ -193,10 +202,53 @@ fun AppNavigation(
                 viewModel = settingsViewModel
             )
         }
-        composable(Screen.ApkAnalyzer.route) {
+        composable(Screen.ApkAnalyzer.route) { backStackEntry ->
+            val apkViewModel: ApkAnalyzerViewModel = viewModel(backStackEntry)
             ApkAnalyzerScreen(
-                onNavigateBack = { navController.popBackStack() }
+                viewModel = apkViewModel,
+                onOpenDetails = {
+                    navController.navigate(Screen.ApkDetails.route) {
+                        launchSingleTop = true
+                    }
+                }
             )
+        }
+        composable(Screen.ApkDetails.route) { backStackEntry ->
+            val parentEntry = remember(backStackEntry) {
+                runCatching { navController.getBackStackEntry(Screen.ApkAnalyzer.route) }.getOrNull()
+            }
+            val apkViewModel: ApkAnalyzerViewModel = if (parentEntry != null) {
+                viewModel(parentEntry)
+            } else {
+                viewModel(backStackEntry)
+            }
+            val uiState by apkViewModel.uiState.collectAsStateWithLifecycle()
+            val apkPickerLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.OpenDocument()
+            ) { uri ->
+                if (uri != null) {
+                    apkViewModel.onApkSelected(uri)
+                }
+            }
+
+            BackHandler {
+                apkViewModel.clearCurrentAnalysis()
+                navController.popBackStack()
+            }
+
+            val result = uiState.analysisResult
+            if (result != null) {
+                ApkDetailsScreen(
+                    result = result,
+                    uiState = uiState,
+                    viewModel = apkViewModel,
+                    onSelectAnotherApk = {
+                        apkViewModel.clearCurrentAnalysis()
+                        navController.popBackStack()
+                        apkPickerLauncher.launch(arrayOf("application/vnd.android.package-archive", "*/*"))
+                    }
+                )
+            }
         }
         composable(Screen.AppInspector.route) {
             AppInspectorScreen(

@@ -95,6 +95,12 @@ sealed class Screen(
         icon = Icons.Default.Analytics
     )
 
+    data object ApkDetails : Screen(
+        route = "apk_analyzer_details",
+        title = "APK Details",
+        icon = Icons.Default.Analytics
+    )
+
     companion object {
         val mainCapsuleScreens: List<Screen>
             get() = listOf(

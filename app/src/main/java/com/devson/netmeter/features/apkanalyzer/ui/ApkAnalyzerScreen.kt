@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -71,7 +72,7 @@ import java.util.Locale
 @Composable
 fun ApkAnalyzerScreen(
     viewModel: ApkAnalyzerViewModel = viewModel(),
-    onNavigateBack: (() -> Unit)? = null,
+    onOpenDetails: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -85,6 +86,12 @@ fun ApkAnalyzerScreen(
         }
     }
 
+    LaunchedEffect(viewModel) {
+        viewModel.openDetailsEvent.collect {
+            onOpenDetails()
+        }
+    }
+
     LaunchedEffect(uiState.exportStatusMessage) {
         uiState.exportStatusMessage?.let { msg ->
             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
@@ -92,33 +99,21 @@ fun ApkAnalyzerScreen(
         }
     }
 
-    if (uiState.analysisResult != null) {
-        ApkDetailsScreen(
-            result = uiState.analysisResult!!,
-            uiState = uiState,
-            viewModel = viewModel,
-            onSelectAnotherApk = {
-                viewModel.clearCurrentAnalysis()
-                apkPickerLauncher.launch(arrayOf("application/vnd.android.package-archive", "*/*"))
-            },
-            modifier = modifier
-        )
-    } else {
-        ApkPickerAndHistoryContent(
-            isLoading = uiState.isLoading,
-            loadingStep = uiState.loadingStep,
-            loadingProgress = uiState.loadingProgress,
-            errorMessage = uiState.errorMessage,
-            historyItems = uiState.historyItems,
-            onPickApk = {
-                apkPickerLauncher.launch(arrayOf("application/vnd.android.package-archive", "*/*"))
-            },
-            onCancelAnalysis = { viewModel.cancelAnalysis() },
-            onClearHistory = { viewModel.clearAllHistory() },
-            onDeleteHistoryItem = { id -> viewModel.deleteHistoryItem(id) },
-            modifier = modifier
-        )
-    }
+    ApkPickerAndHistoryContent(
+        isLoading = uiState.isLoading,
+        loadingStep = uiState.loadingStep,
+        loadingProgress = uiState.loadingProgress,
+        errorMessage = uiState.errorMessage,
+        historyItems = uiState.historyItems,
+        onPickApk = {
+            viewModel.clearCurrentAnalysis()
+            apkPickerLauncher.launch(arrayOf("application/vnd.android.package-archive", "*/*"))
+        },
+        onCancelAnalysis = { viewModel.cancelAnalysis() },
+        onClearHistory = { viewModel.clearAllHistory() },
+        onDeleteHistoryItem = { id -> viewModel.deleteHistoryItem(id) },
+        modifier = modifier
+    )
 }
 
 @Composable
@@ -140,6 +135,7 @@ private fun ApkPickerAndHistoryContent(
         modifier = modifier
             .fillMaxSize()
             .padding(horizontal = 16.dp, vertical = 8.dp),
+        contentPadding = PaddingValues(bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // Hero Selection Card

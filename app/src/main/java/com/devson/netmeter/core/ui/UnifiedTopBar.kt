@@ -54,6 +54,7 @@ fun UnifiedTopBar(
         currentRoute == Screen.AppInspector.route -> Screen.AppInspector.title
         currentRoute.startsWith("app_inspector_detail") -> Screen.AppInspectorDetail.title
         currentRoute == Screen.ApkAnalyzer.route -> Screen.ApkAnalyzer.title
+        currentRoute == Screen.ApkDetails.route -> Screen.ApkDetails.title
         else -> (Screen.topLevelScreens.find { it.route == currentRoute } ?: Screen.Dashboard).title
     }
 
