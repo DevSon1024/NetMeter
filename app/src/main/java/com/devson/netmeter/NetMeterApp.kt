@@ -3,6 +3,7 @@ package com.devson.netmeter
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -13,7 +14,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,7 +29,13 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.Analytics
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -37,7 +43,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -95,10 +100,23 @@ fun NetMeterApp(
                     }
                 }
             )
-        },
-        bottomBar = {
+        }
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = innerPadding.calculateTopPadding())
+        ) {
+            AppNavigation(
+                navController = navController,
+                settingsViewModel = settingsViewModel,
+                permissionViewModel = permissionViewModel,
+                modifier = Modifier.fillMaxSize()
+            )
+
             AnimatedVisibility(
                 visible = isTopLevelRoute,
+                modifier = Modifier.align(Alignment.BottomCenter),
                 enter = slideInVertically(
                     initialOffsetY = { it },
                     animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
@@ -114,15 +132,6 @@ fun NetMeterApp(
                 )
             }
         }
-    ) { innerPadding ->
-        AppNavigation(
-            navController = navController,
-            settingsViewModel = settingsViewModel,
-            permissionViewModel = permissionViewModel,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        )
     }
 }
 
@@ -145,12 +154,12 @@ private fun ExpressiveSplitBottomBar(
                 .weight(1f)
                 .height(62.dp),
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            tonalElevation = 4.dp,
-            shadowElevation = 6.dp,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
+            tonalElevation = 6.dp,
+            shadowElevation = 8.dp,
             border = BorderStroke(
                 width = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
             )
         ) {
             Row(
@@ -164,20 +173,27 @@ private fun ExpressiveSplitBottomBar(
                 Screen.mainCapsuleScreens.forEach { screen ->
                     val selected = currentRoute == screen.route
                     val label = if (screen == Screen.Dashboard) "Home" else screen.title
-                    val icon = if (screen == Screen.Dashboard) Icons.Default.Home else screen.icon
 
                     val pillColor by animateColorAsState(
                         targetValue = if (selected) {
-                            MaterialTheme.colorScheme.secondaryContainer
+                            MaterialTheme.colorScheme.primaryContainer
                         } else {
                             Color.Transparent
                         },
-                        animationSpec = tween(200),
+                        animationSpec = tween(220),
                         label = "capsulePillColor"
+                    )
+                    val pillWidth by animateDpAsState(
+                        targetValue = if (selected) 56.dp else 36.dp,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMedium
+                        ),
+                        label = "capsulePillWidth"
                     )
                     val iconTint by animateColorAsState(
                         targetValue = if (selected) {
-                            MaterialTheme.colorScheme.onSecondaryContainer
+                            MaterialTheme.colorScheme.onPrimaryContainer
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
@@ -199,19 +215,34 @@ private fun ExpressiveSplitBottomBar(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(width = 48.dp, height = 26.dp)
+                                .size(width = pillWidth, height = 28.dp)
                                 .background(
                                     color = pillColor,
-                                    shape = RoundedCornerShape(13.dp)
+                                    shape = RoundedCornerShape(14.dp)
                                 ),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = label,
-                                modifier = Modifier.size(20.dp),
-                                tint = iconTint
-                            )
+                            if (screen == Screen.SpeedTest && selected) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_speed_filled),
+                                    contentDescription = label,
+                                    modifier = Modifier.size(21.dp),
+                                    tint = iconTint
+                                )
+                            } else {
+                                val icon = when (screen) {
+                                    Screen.Dashboard -> if (selected) Icons.Filled.Home else Icons.Outlined.Home
+                                    Screen.AppInspector -> Icons.Default.Search
+                                    Screen.SpeedTest -> Icons.Outlined.Speed
+                                    else -> screen.icon
+                                }
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = label,
+                                    modifier = Modifier.size(21.dp),
+                                    tint = iconTint
+                                )
+                            }
                         }
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
@@ -221,7 +252,7 @@ private fun ExpressiveSplitBottomBar(
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                             ),
                             color = if (selected) {
-                                MaterialTheme.colorScheme.onSurface
+                                MaterialTheme.colorScheme.primary
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             },
@@ -239,7 +270,7 @@ private fun ExpressiveSplitBottomBar(
             targetValue = if (isApkSelected) {
                 MaterialTheme.colorScheme.primaryContainer
             } else {
-                MaterialTheme.colorScheme.secondaryContainer
+                MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f)
             },
             animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
             label = "apkButtonBg"
@@ -248,7 +279,7 @@ private fun ExpressiveSplitBottomBar(
             targetValue = if (isApkSelected) {
                 MaterialTheme.colorScheme.onPrimaryContainer
             } else {
-                MaterialTheme.colorScheme.onSecondaryContainer
+                MaterialTheme.colorScheme.onSurfaceVariant
             },
             animationSpec = tween(200),
             label = "apkButtonTint"
@@ -257,7 +288,7 @@ private fun ExpressiveSplitBottomBar(
             targetValue = if (isApkSelected) {
                 MaterialTheme.colorScheme.primary
             } else {
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
             },
             animationSpec = tween(200),
             label = "apkButtonBorder"
@@ -277,8 +308,8 @@ private fun ExpressiveSplitBottomBar(
                 .scale(detachedScale),
             shape = CircleShape,
             color = detachedBg,
-            tonalElevation = if (isApkSelected) 6.dp else 3.dp,
-            shadowElevation = if (isApkSelected) 8.dp else 5.dp,
+            tonalElevation = if (isApkSelected) 8.dp else 6.dp,
+            shadowElevation = if (isApkSelected) 10.dp else 8.dp,
             border = BorderStroke(
                 width = if (isApkSelected) 1.5.dp else 1.dp,
                 color = detachedBorderColor
@@ -290,7 +321,7 @@ private fun ExpressiveSplitBottomBar(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Screen.ApkAnalyzer.icon,
+                    imageVector = if (isApkSelected) Icons.Filled.Analytics else Icons.Outlined.Analytics,
                     contentDescription = Screen.ApkAnalyzer.title,
                     modifier = Modifier.size(28.dp),
                     tint = detachedIconTint
